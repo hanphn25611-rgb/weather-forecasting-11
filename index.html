@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dự báo thời tiết Việt Nam</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    background: #0f172a; color: #e2e8f0; min-height: 100vh; padding: 20px;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+
+  /* Header */
+  .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  .brand { font-size: 20px; font-weight: 700; color: #f8fafc; }
+  .brand .sub { font-size: 13px; color: #94a3b8; font-weight: 400; margin-top: 2px; }
+  .controls { display: flex; gap: 8px; align-items: center; }
+  .location-select {
+    background: #1e293b; color: #e2e8f0; border: 1px solid #334155;
+    padding: 10px 16px; border-radius: 10px; font-size: 15px; min-width: 220px; cursor: pointer; outline: none;
+  }
+  .location-select:focus { border-color: #38bdf8; }
+  .btn {
+    background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 10px 14px;
+    border-radius: 10px; font-size: 14px; cursor: pointer;
+  }
+  .btn:hover { border-color: #38bdf8; }
+
+  .msg { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 20px; line-height: 1.6; }
+  .msg.err { border-color: #f87171; }
+  .msg code { background: #0f172a; padding: 2px 6px; border-radius: 4px; }
+  .msg input[type=file] { margin-top: 12px; }
+
+  /* Hero */
+  .hero {
+    background: linear-gradient(135deg, var(--hero-start, #1e40af), var(--hero-end, #0f172a));
+    border-radius: 20px; padding: 28px; margin-bottom: 20px; position: relative; overflow: hidden;
+  }
+  .hero-grid { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; }
+  .hero-left h2 { font-size: 15px; color: #cbd5e1; font-weight: 500; margin-bottom: 6px; }
+  .hero-temp { font-size: 84px; font-weight: 300; line-height: 1; color: #fff; display: flex; align-items: flex-start; gap: 4px; }
+  .hero-temp .deg { font-size: 36px; margin-top: 10px; font-weight: 300; }
+  .hero-status { font-size: 20px; color: #f1f5f9; margin-top: 8px; font-weight: 500; }
+  .hero-feel { font-size: 14px; color: #cbd5e1; margin-top: 6px; }
+  .hero-icon { font-size: 110px; line-height: 1; opacity: 0.95; }
+  .hero-range { display: flex; gap: 16px; margin-top: 14px; font-size: 14px; color: #e2e8f0; }
+  .hero-range span b { color: #fff; font-weight: 600; }
+
+  /* Metrics */
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .metric { background: #1e293b; border-radius: 14px; padding: 16px; border: 1px solid #334155; }
+  .metric .label { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+  .metric .value { font-size: 22px; font-weight: 600; color: #f8fafc; }
+  .metric .extra { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+
+  /* Sections */
+  .section { background: #1e293b; border-radius: 16px; padding: 20px; margin-bottom: 20px; border: 1px solid #334155; }
+  .section-title { font-size: 13px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .section-title .count { color: #64748b; font-weight: 400; text-transform: none; letter-spacing: 0; }
+
+  /* Hourly */
+  .hourly-scroll { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px; }
+  .hourly-scroll::-webkit-scrollbar { height: 6px; }
+  .hourly-scroll::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+  .hour-card { flex: 0 0 auto; width: 76px; background: #0f172a; border-radius: 12px; padding: 12px 8px; text-align: center; border: 1px solid #1e293b; }
+  .hour-card.now { border-color: #38bdf8; background: #0c4a6e; }
+  .hour-time { font-size: 12px; color: #94a3b8; margin-bottom: 6px; }
+  .hour-icon { font-size: 28px; margin: 4px 0; }
+  .hour-temp { font-size: 16px; font-weight: 600; color: #f8fafc; }
+  .hour-rain { font-size: 11px; color: #38bdf8; margin-top: 4px; min-height: 14px; }
+
+  /* Daily */
+  .daily-list { display: flex; flex-direction: column; gap: 2px; }
+  .daily-row { display: grid; grid-template-columns: 110px 36px 1fr 60px 1fr 60px; align-items: center; gap: 12px; padding: 10px 6px; border-bottom: 1px solid #0f172a; }
+  .daily-row:last-child { border-bottom: none; }
+  .daily-row:hover { background: #0f172a; border-radius: 8px; }
+  .day-name { font-size: 14px; color: #e2e8f0; font-weight: 500; }
+  .day-name .date { font-size: 12px; color: #94a3b8; font-weight: 400; display: block; }
+  .day-icon { font-size: 22px; text-align: center; }
+  .day-status { font-size: 13px; color: #cbd5e1; }
+  .day-low { font-size: 14px; color: #94a3b8; text-align: right; }
+  .day-high { font-size: 14px; color: #f8fafc; font-weight: 600; text-align: right; }
+  .temp-bar { height: 6px; background: #334155; border-radius: 3px; position: relative; overflow: hidden; }
+  .temp-bar-fill { position: absolute; top: 0; height: 100%; background: linear-gradient(90deg, #38bdf8, #fbbf24, #f87171); border-radius: 3px; }
+
+  /* AQI */
+  .aqi-main { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: center; margin-bottom: 14px; }
+  .aqi-circle { width: 90px; height: 90px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font-weight: 700; }
+  .aqi-circle .num { font-size: 28px; line-height: 1; }
+  .aqi-circle .label { font-size: 10px; margin-top: 2px; }
+  .aqi-status-text .status { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .aqi-status-text .desc { font-size: 13px; color: #94a3b8; }
+  .aqi-scale { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 8px; }
+  .aqi-scale span { flex: 1; }
+  .pollutants { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .pollutant { background: #0f172a; padding: 10px; border-radius: 8px; font-size: 12px; }
+  .pollutant .name { color: #94a3b8; font-weight: 500; }
+  .pollutant .conc { color: #e2e8f0; font-size: 14px; font-weight: 600; margin-top: 2px; }
+  .pollutant .st { font-size: 11px; margin-top: 2px; }
+
+  /* Sun */
+  .sun-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .sun-item { background: #0f172a; padding: 14px; border-radius: 10px; text-align: center; }
+  .sun-item .icon { font-size: 24px; margin-bottom: 4px; }
+  .sun-item .label { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+  .sun-item .time { font-size: 18px; font-weight: 600; color: #f8fafc; margin-top: 4px; }
+
+  @media (max-width: 720px) {
+    .hero-temp { font-size: 64px; }
+    .hero-icon { font-size: 80px; }
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .daily-row { grid-template-columns: 80px 28px 1fr 50px; }
+    .daily-row .temp-bar, .daily-row .day-status { display: none; }
+    .pollutants { grid-template-columns: repeat(2, 1fr); }
+    .sun-row { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="top-bar">
+    <div class="brand">
+      Dự báo thời tiết Việt Nam
+      <div class="sub" id="todayDate"></div>
+    </div>
+    <div class="controls">
+      <select class="location-select" id="locationSelect"></select>
+      <button class="btn" id="reloadBtn" title="Tải lại dữ liệu">⟳ Cập nhật</button>
+    </div>
+  </div>
+  <div id="app"><div class="msg">Đang tải dữ liệu…</div></div>
+</div>
+
+<script>
+// ============================================================
+// NGUỒN DỮ LIỆU
+// 1) Gọi API trực tiếp
+// 2) Nếu bị chặn (CORS / mất mạng) -> thử đọc file weather.json cùng thư mục
+// 3) Nếu vẫn không được -> cho chọn file JSON thủ công
+// ============================================================
+const API_URL = 'https://eth.cnnd.vn/api-weather.htm';
+const LOCAL_JSON = 'weather.json';
+
+// ============================================================
+// UTILITIES
+// ============================================================
+const AQI_LEVELS = [
+  { max: 25,  color: '#10b981', label: 'Tuyệt vời', desc: 'Chất lượng không khí lý tưởng cho hoạt động ngoài trời.' },
+  { max: 50,  color: '#84cc16', label: 'Tốt',       desc: 'Không khí sạch, an toàn cho sinh hoạt bình thường.' },
+  { max: 75,  color: '#eab308', label: 'Vừa phải',  desc: 'Nhóm nhạy cảm nên hạn chế vận động mạnh ngoài trời.' },
+  { max: 100, color: '#f97316', label: 'Xấu',       desc: 'Người có bệnh hô hấp nên đeo khẩu trang khi ra ngoài.' },
+  { max: 150, color: '#ef4444', label: 'Có hại',    desc: 'Hạn chế ra ngoài; đóng cửa sổ, đeo khẩu trang chuẩn.' },
+  { max: 999, color: '#7c3aed', label: 'Nguy hiểm', desc: 'Tránh mọi hoạt động ngoài trời.' }
+];
+
+function getAqiLevel(idx) {
+  const n = parseInt(idx) || 0;
+  return AQI_LEVELS.find(l => n <= l.max) || AQI_LEVELS[AQI_LEVELS.length - 1];
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function weatherIcon(status, hour) {
+  const s = (status || '').toLowerCase();
+  const isNight = hour !== undefined && (hour < 6 || hour > 17);
+  if (s.includes('dông')) return '⛈️';
+  if (s.includes('mưa phùn')) return '🌦️';
+  if (s.includes('mưa')) return '🌧️';
+  if (s.includes('nhiều mây') || s.includes('âm u')) return '☁️';
+  if (s.includes('sương mờ')) return '🌫️';
+  if (s.includes('mây')) return isNight ? '☁️' : '⛅';
+  if (s.includes('quang') || s.includes('trong xanh')) return isNight ? '🌙' : '☀️';
+  if (s.includes('nắng')) return '☀️';
+  return isNight ? '🌙' : '🌤️';
+}
+
+function heroColors(status, hour) {
+  const s = (status || '').toLowerCase();
+  const isNight = hour !== undefined && (hour < 6 || hour > 17);
+  if (isNight) return ['#1e293b', '#0f172a'];
+  if (s.includes('mưa') || s.includes('dông')) return ['#334155', '#1e293b'];
+  if (s.includes('nhiều mây') || s.includes('âm u')) return ['#475569', '#1e293b'];
+  if (s.includes('mây')) return ['#0369a1', '#1e3a8a'];
+  if (s.includes('nắng') || s.includes('quang')) return ['#d97706', '#7c2d12'];
+  return ['#1e40af', '#0f172a'];
+}
+
+function dayName(dateStr) {
+  const d = new Date(dateStr);
+  const today = new Date(); today.setHours(0,0,0,0);
+  const target = new Date(dateStr); target.setHours(0,0,0,0);
+  const diff = Math.round((target - today) / 86400000);
+  if (diff === 0) return 'Hôm nay';
+  if (diff === 1) return 'Ngày mai';
+  return ['CN','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'][d.getDay()];
+}
+
+function formatDate(dateStr) {
+  const d = new Date(dateStr);
+  return `${d.getDate()}/${d.getMonth()+1}`;
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function renderLocation(loc) {
+  const cur = loc.current_weather || {};
+  const day = loc.day_weather || {};
+  const aqLoc = loc.air_quality || { index: 0, pollutants: [] };
+  const aqi = getAqiLevel(aqLoc.index);
+  const curHour = parseInt(cur.hour);
+  const [c1, c2] = heroColors(cur.status, curHour);
+  const wind = cur.wind || {};
+  const gust = cur.gusts_wind || {};
+  const uv = cur.uv_index || {};
+  const vis = cur.visibility || {};
+  const dew = cur.dewpoint || {};
+
+  const hoursHtml = (loc.hourly_temperature || []).map(h => {
+    const isNow = h.hour === cur.hour;
+    const rain = h.rain ? `${h.rain.index}mm` : (parseInt(h.precipitations) > 30 ? h.precipitations : '');
+    return `
+      <div class="hour-card ${isNow ? 'now' : ''}">
+        <div class="hour-time">${isNow ? 'Hiện tại' : esc(h.hour) + 'h'}</div>
+        <div class="hour-icon">${weatherIcon(h.status, parseInt(h.hour))}</div>
+        <div class="hour-temp">${esc(h.temperature)}°</div>
+        <div class="hour-rain">${esc(rain)}</div>
+      </div>`;
+  }).join('');
+
+  const forecast = loc.forecast || [];
+  const lows = forecast.map(d => parseInt(d.low));
+  const highs = forecast.map(d => parseInt(d.high));
+  const minT = Math.min(...lows), maxT = Math.max(...highs);
+  const range = (maxT - minT) || 1;
+
+  const dailyHtml = forecast.map(d => {
+    const lo = parseInt(d.low), hi = parseInt(d.high);
+    const left = ((lo - minT) / range) * 100;
+    const width = Math.max(((hi - lo) / range) * 100, 4);
+    return `
+      <div class="daily-row">
+        <div class="day-name">${dayName(d.date)}<span class="date">${formatDate(d.date)}</span></div>
+        <div class="day-icon">${weatherIcon(d.status, 12)}</div>
+        <div class="day-status">${esc(d.status)}</div>
+        <div class="day-low">${lo}°</div>
+        <div class="temp-bar"><div class="temp-bar-fill" style="left:${left}%;width:${width}%"></div></div>
+        <div class="day-high">${hi}°</div>
+      </div>`;
+  }).join('');
+
+  const pollutants = (aqLoc.pollutants || []).slice(0, 6).map(p => {
+    const lv = getAqiLevel(p.pollutant_index);
+    return `
+      <div class="pollutant">
+        <div class="name">${esc(p.pollutant)}</div>
+        <div class="conc">${esc(p.pollutant_concentration)}</div>
+        <div class="st" style="color:${lv.color}">${esc(p.status)}</div>
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="hero" style="--hero-start:${c1};--hero-end:${c2}">
+      <div class="hero-grid">
+        <div class="hero-left">
+          <h2>📍 ${esc(loc.address)}</h2>
+          <div class="hero-temp">${esc(cur.temperature)}<span class="deg">°C</span></div>
+          <div class="hero-status">${esc(cur.status)}</div>
+          <div class="hero-feel">Cảm giác như ${esc(cur.real_feel)}°C • Cả ngày: ${esc((day.status || '').toLowerCase())}</div>
+          <div class="hero-range">
+            <span>↑ <b>${esc(loc.high)}°</b></span>
+            <span>↓ <b>${esc(loc.low)}°</b></span>
+            <span>💧 ${esc(cur.humidity)}</span>
+          </div>
+        </div>
+        <div class="hero-icon">${weatherIcon(cur.status, curHour)}</div>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <div class="label">💨 Gió</div>
+        <div class="value">${esc(wind.index)}${esc(wind.unit)}</div>
+        <div class="extra">Hướng ${esc(wind.direction)} • Giật ${esc(gust.index)} km/h</div>
+      </div>
+      <div class="metric">
+        <div class="label">☔ Khả năng mưa</div>
+        <div class="value">${esc(cur.precipitations)}</div>
+        <div class="extra">Mây che phủ ${esc(cur.cloud_density)}</div>
+      </div>
+      <div class="metric">
+        <div class="label">☀️ Chỉ số UV</div>
+        <div class="value">${esc(uv.index ?? '—')}</div>
+        <div class="extra">${esc((uv.status || '').replace(/[()]/g, ''))}</div>
+      </div>
+      <div class="metric">
+        <div class="label">👁️ Tầm nhìn</div>
+        <div class="value">${esc(vis.index)} ${esc(vis.unit)}</div>
+        <div class="extra">Điểm sương ${esc(dew.index)}°C</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Theo giờ <span class="count">• 24 giờ</span></div>
+      <div class="hourly-scroll" id="hourly">${hoursHtml}</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Dự báo ${forecast.length} ngày</div>
+      <div class="daily-list">${dailyHtml}</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Chất lượng không khí</div>
+      <div class="aqi-main">
+        <div class="aqi-circle" style="background:${aqi.color}">
+          <div class="num">${esc(aqLoc.index)}</div>
+          <div class="label">AQI</div>
+        </div>
+        <div class="aqi-status-text">
+          <div class="status" style="color:${aqi.color}">${aqi.label}</div>
+          <div class="desc">${aqi.desc}</div>
+          <div class="aqi-scale">${AQI_LEVELS.map(l => `<span style="background:${l.color}"></span>`).join('')}</div>
+        </div>
+      </div>
+      <div class="pollutants">${pollutants}</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Mặt trời &amp; Mặt trăng</div>
+      <div class="sun-row">
+        <div class="sun-item"><div class="icon">🌅</div><div class="label">Bình minh</div><div class="time">${esc(loc.sunrise)}</div></div>
+        <div class="sun-item"><div class="icon">🌇</div><div class="label">Hoàng hôn</div><div class="time">${esc(loc.sunset)}</div></div>
+        <div class="sun-item"><div class="icon">🌙</div><div class="label">Trăng mọc</div><div class="time">${esc(loc.moonrise)}</div></div>
+        <div class="sun-item"><div class="icon">🌑</div><div class="label">Trăng lặn</div><div class="time">${esc(loc.moonset)}</div></div>
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================
+// LOAD DATA
+// ============================================================
+let DATA = [];
+const select = document.getElementById('locationSelect');
+const app = document.getElementById('app');
+
+function show(idx) {
+  if (!DATA[idx]) return;
+  app.innerHTML = renderLocation(DATA[idx]);
+  const now = app.querySelector('.hour-card.now');
+  if (now) now.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
+
+function useJson(json) {
+  const list = Array.isArray(json) ? json : (json && json.data);
+  if (!Array.isArray(list) || !list.length) throw new Error('JSON không có mảng "data"');
+  DATA = list;
+  select.innerHTML = '';
+  DATA.forEach((loc, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = loc.address || loc.province || ('Địa điểm ' + (i + 1));
+    select.appendChild(opt);
+  });
+  show(0);
+}
+
+async function fetchJson(url) {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return JSON.parse(await res.text());
+}
+
+function showFallback(err) {
+  app.innerHTML = `
+    <div class="msg err">
+      <b>Không tải được dữ liệu tự động.</b><br>
+      Lý do: <code>${esc(err && err.message)}</code><br><br>
+      Thường là do trình duyệt chặn (CORS) khi mở file trực tiếp. Cách xử lý:<br>
+      1. Mở <a href="${API_URL}" target="_blank" style="color:#38bdf8">${API_URL}</a>, copy toàn bộ nội dung, lưu thành
+      <code>weather.json</code> cùng thư mục với file này rồi bấm "Cập nhật"; hoặc<br>
+      2. Chọn file JSON đã lưu ở đây:<br>
+      <input type="file" id="filePick" accept=".json,.txt,.htm,application/json">
+    </div>`;
+  document.getElementById('filePick').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try { useJson(JSON.parse(await f.text())); }
+    catch (er) { showFallback(er); }
+  });
+}
+
+async function load() {
+  app.innerHTML = '<div class="msg">Đang tải dữ liệu…</div>';
+  // Thứ tự: server trung gian -> API trực tiếp -> weather.json
+  let firstErr;
+  for (const url of ['/api/weather', API_URL, LOCAL_JSON]) {
+    try {
+      useJson(await fetchJson(url));
+      return;
+    } catch (e) {
+      if (!firstErr || url === API_URL) firstErr = e;
+    }
+  }
+  showFallback(firstErr);
+}
+
+(function init() {
+  const t = new Date();
+  const wd = ['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
+  document.getElementById('todayDate').textContent =
+    `${wd[t.getDay()]}, ngày ${t.getDate()}/${t.getMonth()+1}/${t.getFullYear()}`;
+  select.addEventListener('change', e => show(e.target.value));
+  document.getElementById('reloadBtn').addEventListener('click', load);
+  load();
+})();
+</script>
+</body>
+</html>
